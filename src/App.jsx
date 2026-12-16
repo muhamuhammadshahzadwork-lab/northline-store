@@ -1,14 +1,14 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  ArrowDownRight, ArrowLeft, ArrowRight, Check, ChevronDown,
-  ChevronRight, Instagram, Menu, Minus, Plus, ShoppingBag,
-  Trash2, X, Truck, ShieldCheck, RefreshCw
+  ArrowDownRight, ArrowLeft, ArrowRight, Check, Instagram, Menu,
+  Minus, Plus, ShoppingBag, Trash2, X, Truck, ShieldCheck, RefreshCw
 } from "lucide-react";
+import Admin from "./Admin";
 
-const WHATSAPP_NUMBER = ""; // Add your business WhatsApp number with country code, without +
+const WHATSAPP_NUMBER = "";
 
-const products = [
+const initialProducts = [
   {
     id: 1,
     name: "Essential Oversized Tee",
@@ -190,8 +190,9 @@ function Footer({ setPage }) {
   );
 }
 
-function App() {
+function Storefront() {
   const [page, setPage] = useState("home");
+  const [products, setProducts] = useState(initialProducts);
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -226,6 +227,7 @@ function App() {
       contact: "Contact | NORTHLINE®",
       privacy: "Privacy Policy | NORTHLINE®"
     };
+
     document.title = selectedProduct
       ? `${selectedProduct.name} | NORTHLINE®`
       : titles[page] || "NORTHLINE®";
@@ -234,14 +236,19 @@ function App() {
   const visibleProducts = useMemo(() => {
     let list = [...products];
 
-    if (page === "new") list = list.filter(p => p.tag === "NEW" || p.tag === "NEW ARRIVAL");
-    if (category !== "All" && page !== "new") list = list.filter(p => p.category === category);
+    if (page === "new") {
+      list = list.filter(p => p.tag === "NEW" || p.tag === "NEW ARRIVAL");
+    }
+
+    if (category !== "All" && page !== "new") {
+      list = list.filter(p => p.category === category);
+    }
 
     if (sort === "low") list.sort((a, b) => a.price - b.price);
     if (sort === "high") list.sort((a, b) => b.price - a.price);
 
     return list;
-  }, [page, category, sort]);
+  }, [products, page, category, sort]);
 
   function addToCart(product, size) {
     if (!size) {
@@ -251,6 +258,7 @@ function App() {
 
     setCart(current => {
       const existing = current.find(item => item.id === product.id && item.size === size);
+
       if (existing) {
         return current.map(item =>
           item.id === product.id && item.size === size
@@ -258,6 +266,7 @@ function App() {
             : item
         );
       }
+
       return [...current, { ...product, size, quantity: 1 }];
     });
 
@@ -283,7 +292,7 @@ function App() {
 
   function openProduct(product) {
     setSelectedProduct(product);
-    setSelectedSize(product.sizes[0]);
+    setSelectedSize(product.sizes?.[0] || "M");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
@@ -344,12 +353,11 @@ function App() {
                 <h1>{selectedProduct.name}</h1>
                 <p className="detail-price">{money(selectedProduct.price)} GBP</p>
                 <p className="detail-description">{selectedProduct.description}</p>
-
                 <p className="field-label">COLOUR — {selectedProduct.colour}</p>
-
                 <p className="field-label">SELECT SIZE</p>
+
                 <div className="size-options">
-                  {selectedProduct.sizes.map(size => (
+                  {(selectedProduct.sizes || ["XS", "S", "M", "L", "XL"]).map(size => (
                     <button
                       key={size}
                       className={selectedSize === size ? "size active" : "size"}
@@ -496,7 +504,7 @@ function App() {
             <p className="eyebrow">WE'RE HERE TO HELP</p>
             <h1>CONTACT.</h1>
             <p>Questions about products, sizing or orders? Get in touch with our team.</p>
-            <a className="primary-button contact-link" href={`mailto:hello@northlinewear.bond`}>EMAIL NORTHLINE <ArrowRight size={16} /></a>
+            <a className="primary-button contact-link" href="mailto:hello@northlinewear.bond">EMAIL NORTHLINE <ArrowRight size={16} /></a>
             <p className="small-note">Replace this email with your actual customer support email before launch.</p>
           </section>
         ) : (
@@ -575,6 +583,16 @@ function App() {
       )}
     </>
   );
+}
+
+function App() {
+  const path = window.location.pathname.replace(/\/+$/, "");
+
+  if (path === "/admin") {
+    return <Admin />;
+  }
+
+  return <Storefront />;
 }
 
 export default App;
