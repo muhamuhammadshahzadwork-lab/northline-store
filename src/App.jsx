@@ -1,87 +1,34 @@
 
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  ArrowDownRight, ArrowLeft, ArrowRight, Check, Instagram, Menu,
-  Minus, Plus, ShoppingBag, Trash2, X, Truck, ShieldCheck, RefreshCw
-} from "lucide-react";
+import { supabase } from "./lib/supabase";
 import Admin from "./Admin";
-
-const WHATSAPP_NUMBER = "";
-
-const initialProducts = [
-  {
-    id: 1,
-    name: "Essential Oversized Tee",
-    category: "T-Shirts",
-    price: 32,
-    colour: "Washed Black",
-    tag: "BESTSELLER",
-    image: "https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?w=900",
-    description: "An everyday essential. Relaxed proportions, considered detailing and a clean silhouette.",
-    sizes: ["XS", "S", "M", "L", "XL"]
-  },
-  {
-    id: 2,
-    name: "Heavyweight Studio Hoodie",
-    category: "Hoodies",
-    price: 68,
-    colour: "Stone",
-    tag: "NEW ARRIVAL",
-    image: "https://images.unsplash.com/photo-1556821840-3a63f95609a7?w=900",
-    description: "A heavyweight layer designed for comfort, versatility and everyday wear.",
-    sizes: ["S", "M", "L", "XL"]
-  },
-  {
-    id: 3,
-    name: "Everyday Boxy Tee",
-    category: "T-Shirts",
-    price: 35,
-    colour: "Off White",
-    tag: "",
-    image: "https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?w=900",
-    description: "A clean boxy fit with understated details. Made to become part of your everyday rotation.",
-    sizes: ["XS", "S", "M", "L", "XL"]
-  },
-  {
-    id: 4,
-    name: "Essential Sweatshirt",
-    category: "Sweatshirts",
-    price: 58,
-    colour: "Charcoal",
-    tag: "LIMITED",
-    image: "https://images.unsplash.com/photo-1578681994506-b8f463449011?w=900",
-    description: "An understated wardrobe staple with a relaxed fit and timeless finish.",
-    sizes: ["S", "M", "L", "XL"]
-  },
-  {
-    id: 5,
-    name: "Relaxed Utility Jacket",
-    category: "Outerwear",
-    price: 95,
-    colour: "Olive",
-    tag: "NEW",
-    image: "https://images.unsplash.com/photo-1591047139829-d91aecb6caea?w=900",
-    description: "A versatile outer layer with a relaxed silhouette for transitional dressing.",
-    sizes: ["S", "M", "L", "XL"]
-  },
-  {
-    id: 6,
-    name: "Northline Graphic Tee",
-    category: "T-Shirts",
-    price: 38,
-    colour: "Vintage Grey",
-    tag: "",
-    image: "https://images.unsplash.com/photo-1503341504253-dff4815485f1?w=900",
-    description: "A graphic-led everyday piece with a relaxed streetwear silhouette.",
-    sizes: ["XS", "S", "M", "L", "XL"]
-  }
-];
+import {
+  ArrowDownRight, ArrowLeft, ArrowRight, Check, Instagram,
+  Menu, Minus, Plus, ShoppingBag, Trash2, X, Truck,
+  ShieldCheck, RefreshCw
+} from "lucide-react";
 
 const money = (price) =>
   new Intl.NumberFormat("en-GB", {
     style: "currency",
     currency: "GBP"
-  }).format(price);
+  }).format(Number(price || 0));
+
+function normalizeProduct(p) {
+  return {
+    ...p,
+    id: p.id,
+    name: p.name || "NORTHLINE Product",
+    category: p.category || "T-Shirts",
+    price: Number(p.price || 0),
+    colour: p.colour || "Black",
+    tag: p.tag || "",
+    image: p.image_url || "",
+    description: p.description || "",
+    sizes: Array.isArray(p.sizes) ? p.sizes : ["XS", "S", "M", "L", "XL"],
+    stock: Number(p.stock || 0)
+  };
+}
 
 function Header({ page, setPage, cartCount, setCartOpen }) {
   const [menuOpen, setMenuOpen] = useState(false);
@@ -99,7 +46,11 @@ function Header({ page, setPage, cartCount, setCartOpen }) {
       </div>
 
       <header className="header">
-        <button className="icon-button mobile-menu" onClick={() => setMenuOpen(!menuOpen)} aria-label="Toggle menu">
+        <button
+          className="icon-button mobile-menu"
+          onClick={() => setMenuOpen(!menuOpen)}
+          aria-label="Toggle menu"
+        >
           {menuOpen ? <X /> : <Menu />}
         </button>
 
@@ -133,13 +84,23 @@ function Header({ page, setPage, cartCount, setCartOpen }) {
   );
 }
 
+function ArrowUpRight() {
+  return <ArrowDownRight size={15} />;
+}
+
 function ProductCard({ product, onClick }) {
   return (
     <article className="product-card">
       <button className="product-image" onClick={onClick}>
-        <img src={product.image} alt={`${product.name} in ${product.colour}`} loading="lazy" />
+        <img
+          src={product.image}
+          alt={`${product.name} in ${product.colour}`}
+          loading="lazy"
+        />
         {product.tag && <span className="product-tag">{product.tag}</span>}
-        <span className="quick-view">VIEW PRODUCT <ArrowUpRight /></span>
+        <span className="quick-view">
+          VIEW PRODUCT <ArrowUpRight />
+        </span>
       </button>
 
       <div className="product-info">
@@ -151,10 +112,6 @@ function ProductCard({ product, onClick }) {
       </div>
     </article>
   );
-}
-
-function ArrowUpRight() {
-  return <ArrowDownRight size={15} />;
 }
 
 function Footer({ setPage }) {
@@ -181,6 +138,7 @@ function Footer({ setPage }) {
           </div>
         </div>
       </div>
+
       <div className="footer-bottom">
         <span>© {new Date().getFullYear()} NORTHLINE®. ALL RIGHTS RESERVED.</span>
         <span>DESIGNED WITH INTENTION.</span>
@@ -190,9 +148,12 @@ function Footer({ setPage }) {
   );
 }
 
-function Storefront() {
+function App() {
   const [page, setPage] = useState("home");
-  const [products, setProducts] = useState(initialProducts);
+  const [products, setProducts] = useState([]);
+  const [productsLoading, setProductsLoading] = useState(true);
+  const [productError, setProductError] = useState("");
+
   const [cart, setCart] = useState([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
@@ -201,15 +162,79 @@ function Storefront() {
   const [sort, setSort] = useState("featured");
   const [notice, setNotice] = useState("");
 
-  const categories = ["All", "T-Shirts", "Hoodies", "Sweatshirts", "Outerwear"];
+  const [customer, setCustomer] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    address: ""
+  });
 
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotal = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+  const [ordering, setOrdering] = useState(false);
+
+  const categories = [
+    "All", "T-Shirts", "Hoodies", "Sweatshirts", "Outerwear", "Accessories"
+  ];
+
+  // Direct /admin route
+  const isAdmin = window.location.pathname.replace(/\/+$/, "") === "/admin";
 
   useEffect(() => {
-    const saved = localStorage.getItem("northline-cart");
-    if (saved) {
-      try { setCart(JSON.parse(saved)); } catch { setCart([]); }
+    if (isAdmin) {
+      document.title = "Admin Dashboard | NORTHLINE";
+    }
+  }, [isAdmin]);
+
+  // Load published products from Supabase
+  async function loadProducts() {
+    setProductsLoading(true);
+    setProductError("");
+
+    const { data, error } = await supabase
+      .from("products")
+      .select("*")
+      .eq("is_active", true)
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      setProductError(error.message);
+      setProducts([]);
+    } else {
+      setProducts((data || []).map(normalizeProduct));
+    }
+
+    setProductsLoading(false);
+  }
+
+  useEffect(() => {
+    if (isAdmin) return;
+
+    loadProducts();
+
+    const channel = supabase
+      .channel("northline-public-products")
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "products"
+        },
+        () => loadProducts()
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [isAdmin]);
+
+  // Restore cart
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem("northline-cart");
+      if (saved) setCart(JSON.parse(saved));
+    } catch {
+      setCart([]);
     }
   }, []);
 
@@ -237,7 +262,9 @@ function Storefront() {
     let list = [...products];
 
     if (page === "new") {
-      list = list.filter(p => p.tag === "NEW" || p.tag === "NEW ARRIVAL");
+      list = list.filter(p =>
+        ["NEW", "NEW ARRIVAL"].includes((p.tag || "").toUpperCase())
+      );
     }
 
     if (category !== "All" && page !== "new") {
@@ -250,14 +277,36 @@ function Storefront() {
     return list;
   }, [products, page, category, sort]);
 
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const subtotal = cart.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  );
+
   function addToCart(product, size) {
     if (!size) {
       setNotice("Please select a size first.");
       return;
     }
 
+    if (product.stock <= 0) {
+      setNotice("This product is currently out of stock.");
+      return;
+    }
+
+    const alreadyInCart = cart
+      .filter(item => item.id === product.id)
+      .reduce((sum, item) => sum + item.quantity, 0);
+
+    if (alreadyInCart >= product.stock) {
+      setNotice("Sorry, available stock limit reached.");
+      return;
+    }
+
     setCart(current => {
-      const existing = current.find(item => item.id === product.id && item.size === size);
+      const existing = current.find(
+        item => item.id === product.id && item.size === size
+      );
 
       if (existing) {
         return current.map(item =>
@@ -287,34 +336,97 @@ function Storefront() {
   }
 
   function removeItem(id, size) {
-    setCart(current => current.filter(item => !(item.id === id && item.size === size)));
+    setCart(current =>
+      current.filter(item => !(item.id === id && item.size === size))
+    );
   }
 
   function openProduct(product) {
     setSelectedProduct(product);
-    setSelectedSize(product.sizes?.[0] || "M");
+    setSelectedSize(product.sizes[0] || "M");
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  function checkout() {
+  // Save order in Supabase
+  async function checkout(e) {
+    e.preventDefault();
+
     if (!cart.length) return;
 
-    if (!WHATSAPP_NUMBER) {
-      setNotice("Add your WhatsApp number in App.jsx to activate ordering.");
+    if (!customer.name.trim() || !customer.email.trim() ||
+        !customer.phone.trim() || !customer.address.trim()) {
+      setNotice("Please complete all customer details.");
       return;
     }
 
-    const lines = cart.map(item =>
-      `${item.name} | Size: ${item.size} | Qty: ${item.quantity} | ${money(item.price * item.quantity)}`
-    ).join("\n");
+    setOrdering(true);
+    setNotice("");
 
-    const message = `Hello NORTHLINE, I would like to place an order:\n\n${lines}\n\nSubtotal: ${money(subtotal)}\n\nPlease confirm availability, shipping and payment details.`;
+    try {
+      // Verify current products and available stock
+      const ids = [...new Set(cart.map(item => item.id))];
 
-    window.open(
-      `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`,
-      "_blank",
-      "noopener,noreferrer"
-    );
+      const { data: currentProducts, error: productError } = await supabase
+        .from("products")
+        .select("id,name,price,stock,is_active")
+        .in("id", ids);
+
+      if (productError) throw productError;
+
+      for (const item of cart) {
+        const current = currentProducts.find(p => p.id === item.id);
+
+        if (!current || !current.is_active) {
+          throw new Error(`${item.name} is no longer available.`);
+        }
+
+        const totalRequested = cart
+          .filter(c => c.id === item.id)
+          .reduce((sum, c) => sum + c.quantity, 0);
+
+        if (Number(current.stock) < totalRequested) {
+          throw new Error(`${item.name} does not have enough stock.`);
+        }
+      }
+
+      const verifiedItems = cart.map(item => {
+        const current = currentProducts.find(p => p.id === item.id);
+
+        return {
+          product_id: current.id,
+          name: current.name,
+          price: Number(current.price),
+          size: item.size,
+          quantity: item.quantity
+        };
+      });
+
+      const verifiedTotal = verifiedItems.reduce(
+        (sum, item) => sum + item.price * item.quantity,
+        0
+      );
+
+      const { error } = await supabase.from("orders").insert({
+        customer_name: customer.name.trim(),
+        customer_email: customer.email.trim(),
+        customer_phone: customer.phone.trim(),
+        shipping_address: customer.address.trim(),
+        items: verifiedItems,
+        total: verifiedTotal,
+        status: "pending"
+      });
+
+      if (error) throw error;
+
+      setCart([]);
+      setCustomer({ name: "", email: "", phone: "", address: "" });
+      setCartOpen(false);
+      setNotice("Your order request has been received. Thank you!");
+    } catch (err) {
+      setNotice(err.message || "Unable to place order. Please try again.");
+    } finally {
+      setOrdering(false);
+    }
   }
 
   function goTo(value) {
@@ -324,22 +436,55 @@ function Storefront() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  const productGrid = (list) => (
-    <div className="product-grid">
-      {list.map(product => (
-        <ProductCard key={product.id} product={product} onClick={() => openProduct(product)} />
-      ))}
-    </div>
-  );
+  const productGrid = (list) => {
+    if (productsLoading) {
+      return <p className="result-count">LOADING COLLECTION...</p>;
+    }
+
+    if (productError) {
+      return (
+        <p className="result-count">
+          Unable to load products. Please refresh the page.
+        </p>
+      );
+    }
+
+    if (!list.length) {
+      return <p className="result-count">NO PRODUCTS AVAILABLE YET.</p>;
+    }
+
+    return (
+      <div className="product-grid">
+        {list.map(product => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            onClick={() => openProduct(product)}
+          />
+        ))}
+      </div>
+    );
+  };
+
+  // Render admin separately
+  if (isAdmin) return <Admin />;
 
   return (
     <>
-      <Header page={page} setPage={goTo} cartCount={cartCount} setCartOpen={setCartOpen} />
+      <Header
+        page={page}
+        setPage={goTo}
+        cartCount={cartCount}
+        setCartOpen={setCartOpen}
+      />
 
       <main>
         {selectedProduct ? (
           <section className="product-detail page-wrap">
-            <button className="back-link" onClick={() => setSelectedProduct(null)}>
+            <button
+              className="back-link"
+              onClick={() => setSelectedProduct(null)}
+            >
               <ArrowLeft size={16} /> BACK TO SHOP
             </button>
 
@@ -349,15 +494,21 @@ function Storefront() {
               </div>
 
               <div className="detail-content">
-                <p className="eyebrow">NORTHLINE® / {selectedProduct.category}</p>
+                <p className="eyebrow">
+                  NORTHLINE® / {selectedProduct.category}
+                </p>
+
                 <h1>{selectedProduct.name}</h1>
                 <p className="detail-price">{money(selectedProduct.price)} GBP</p>
                 <p className="detail-description">{selectedProduct.description}</p>
-                <p className="field-label">COLOUR — {selectedProduct.colour}</p>
-                <p className="field-label">SELECT SIZE</p>
 
+                <p className="field-label">
+                  COLOUR — {selectedProduct.colour}
+                </p>
+
+                <p className="field-label">SELECT SIZE</p>
                 <div className="size-options">
-                  {(selectedProduct.sizes || ["XS", "S", "M", "L", "XL"]).map(size => (
+                  {selectedProduct.sizes.map(size => (
                     <button
                       key={size}
                       className={selectedSize === size ? "size active" : "size"}
@@ -368,17 +519,25 @@ function Storefront() {
                   ))}
                 </div>
 
-                <button className="primary-button full-button" onClick={() => addToCart(selectedProduct, selectedSize)}>
+                <p className="small-note">
+                  {selectedProduct.stock > 0
+                    ? `${selectedProduct.stock} units available`
+                    : "Currently out of stock"}
+                </p>
+
+                <button
+                  className="primary-button full-button"
+                  disabled={selectedProduct.stock <= 0}
+                  onClick={() => addToCart(selectedProduct, selectedSize)}
+                >
                   ADD TO BAG — {money(selectedProduct.price)}
                 </button>
 
                 <div className="detail-benefits">
                   <p><Truck size={18} /> UK delivery details confirmed at checkout</p>
-                  <p><ShieldCheck size={18} /> Secure payment information</p>
+                  <p><ShieldCheck size={18} /> Order request securely recorded</p>
                   <p><RefreshCw size={18} /> See our returns policy before ordering</p>
                 </div>
-
-                <p className="small-note">Product imagery is illustrative. Please confirm actual product specifications before purchasing.</p>
               </div>
             </div>
           </section>
@@ -391,15 +550,20 @@ function Storefront() {
                 alt="Modern streetwear editorial fashion collection"
               />
               <div className="hero-overlay"></div>
+
               <div className="hero-content">
                 <p className="hero-kicker">THE NORTHLINE COLLECTION — 001</p>
                 <h1>BUILT FOR<br /><span>EVERYDAY.</span></h1>
-                <p>Modern essentials. Elevated streetwear.<br />A different perspective on everyday dressing.</p>
+                <p>
+                  Modern essentials. Elevated streetwear.<br />
+                  A different perspective on everyday dressing.
+                </p>
                 <button className="hero-button" onClick={() => goTo("shop")}>
                   EXPLORE COLLECTION <ArrowRight size={17} />
                 </button>
               </div>
-              <span className="hero-index">01 — 06 / COLLECTION</span>
+
+              <span className="hero-index">01 — COLLECTION</span>
               <span className="hero-bottom">NORTHLINE® — EST. FOR EVERYDAY</span>
             </section>
 
@@ -407,8 +571,14 @@ function Storefront() {
               <p className="eyebrow">A NEW STANDARD OF EVERYDAY</p>
               <h2>LESS NOISE.<br />MORE <span>INTENTION.</span></h2>
               <div className="intro-bottom">
-                <p>We believe everyday clothing should feel considered. Clean forms, versatile pieces and timeless design — made to move with you.</p>
-                <button className="text-link" onClick={() => goTo("story")}>DISCOVER OUR STORY <ArrowUpRight /></button>
+                <p>
+                  We believe everyday clothing should feel considered.
+                  Clean forms, versatile pieces and timeless design —
+                  made to move with you.
+                </p>
+                <button className="text-link" onClick={() => goTo("story")}>
+                  DISCOVER OUR STORY <ArrowUpRight />
+                </button>
               </div>
             </section>
 
@@ -418,7 +588,9 @@ function Storefront() {
                   <p className="eyebrow">CURATED FOR EVERYDAY</p>
                   <h2>THE COLLECTION</h2>
                 </div>
-                <button className="text-link" onClick={() => goTo("shop")}>VIEW ALL <ArrowRight /></button>
+                <button className="text-link" onClick={() => goTo("shop")}>
+                  VIEW ALL <ArrowRight />
+                </button>
               </div>
               {productGrid(products.slice(0, 4))}
             </section>
@@ -426,7 +598,9 @@ function Storefront() {
             <section className="statement-section">
               <p>THE ART OF</p>
               <h2>EVERYDAY<br /><span>UNIFORM.</span></h2>
-              <button className="outline-button" onClick={() => goTo("shop")}>SHOP THE COLLECTION <ArrowRight size={16} /></button>
+              <button className="outline-button" onClick={() => goTo("shop")}>
+                SHOP THE COLLECTION <ArrowRight size={16} />
+              </button>
             </section>
 
             <section className="values-section page-wrap">
@@ -468,34 +642,60 @@ function Storefront() {
                 ))}
               </div>
 
-              <select aria-label="Sort products" value={sort} onChange={e => setSort(e.target.value)}>
+              <select
+                aria-label="Sort products"
+                value={sort}
+                onChange={e => setSort(e.target.value)}
+              >
                 <option value="featured">Featured</option>
                 <option value="low">Price: Low to High</option>
                 <option value="high">Price: High to Low</option>
               </select>
             </div>
 
-            <p className="result-count">{visibleProducts.length} PRODUCTS</p>
+            <p className="result-count">
+              {visibleProducts.length} PRODUCTS
+            </p>
             {productGrid(visibleProducts)}
           </section>
         ) : page === "story" ? (
           <section className="content-page page-wrap">
             <p className="eyebrow">THE NORTHLINE PERSPECTIVE</p>
             <h1>OUR STORY.</h1>
-            <img className="story-image" src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=1600" alt="Streetwear fashion editorial" />
+            <img
+              className="story-image"
+              src="https://images.unsplash.com/photo-1529139574466-a303027c1d8b?w=1600"
+              alt="Streetwear fashion editorial"
+            />
             <h2>EVERYDAY, RECONSIDERED.</h2>
-            <p>NORTHLINE is built around a simple idea: everyday clothing can be more considered. We bring together clean silhouettes, modern streetwear influences and versatile essentials.</p>
-            <p>Our direction is simple. Less noise, more intention. We are building a brand for people who choose their own direction.</p>
-            <button className="primary-button" onClick={() => goTo("shop")}>EXPLORE THE COLLECTION <ArrowRight size={16} /></button>
+            <p>
+              NORTHLINE is built around a simple idea: everyday clothing can
+              be more considered. We bring together clean silhouettes,
+              modern streetwear influences and versatile essentials.
+            </p>
+            <p>
+              Our direction is simple. Less noise, more intention.
+              We are building a brand for people who choose their own direction.
+            </p>
+            <button className="primary-button" onClick={() => goTo("shop")}>
+              EXPLORE THE COLLECTION <ArrowRight size={16} />
+            </button>
           </section>
         ) : page === "shipping" ? (
           <section className="content-page page-wrap">
             <p className="eyebrow">CUSTOMER INFORMATION</p>
             <h1>SHIPPING & RETURNS.</h1>
             <h2>DELIVERY</h2>
-            <p>Delivery destinations, costs and estimated delivery times must be confirmed before an order is placed. Please contact NORTHLINE for current UK shipping information.</p>
+            <p>
+              Delivery destinations, costs and estimated delivery times
+              must be confirmed before an order is placed.
+            </p>
             <h2>RETURNS</h2>
-            <p>Return eligibility, time limits and procedures will be confirmed in our final returns policy. Please contact us before sending an item back.</p>
+            <p>
+              Return eligibility, time limits and procedures will be confirmed
+              in our final returns policy. Please contact us before sending
+              an item back.
+            </p>
             <h2>ORDER SUPPORT</h2>
             <p>For order enquiries, use the contact details provided by NORTHLINE.</p>
           </section>
@@ -504,15 +704,20 @@ function Storefront() {
             <p className="eyebrow">WE'RE HERE TO HELP</p>
             <h1>CONTACT.</h1>
             <p>Questions about products, sizing or orders? Get in touch with our team.</p>
-            <a className="primary-button contact-link" href="mailto:hello@northlinewear.bond">EMAIL NORTHLINE <ArrowRight size={16} /></a>
-            <p className="small-note">Replace this email with your actual customer support email before launch.</p>
+            <a className="primary-button contact-link" href="mailto:hello@northlinewear.bond">
+              EMAIL NORTHLINE <ArrowRight size={16} />
+            </a>
           </section>
         ) : (
           <section className="content-page page-wrap">
             <p className="eyebrow">LEGAL INFORMATION</p>
             <h1>PRIVACY POLICY.</h1>
-            <p>This website may process information you provide when contacting us or placing an order. The final privacy policy must identify the actual business operator, data collected, purposes, retention periods and applicable rights.</p>
-            <p>Before launch, replace this placeholder with a complete policy that reflects your actual business and UK data protection obligations.</p>
+            <p>
+              This website may process information you provide when contacting
+              us or placing an order. Before launch, replace this placeholder
+              with a complete policy that reflects your actual business and
+              applicable data protection obligations.
+            </p>
           </section>
         )}
       </main>
@@ -521,7 +726,12 @@ function Storefront() {
         <p className="eyebrow">STAY IN THE KNOW</p>
         <h2>THE NEXT CHAPTER<br />STARTS HERE.</h2>
         <p>Follow NORTHLINE for collection updates and brand news.</p>
-        <a href="https://www.instagram.com/" target="_blank" rel="noreferrer" className="newsletter-link">
+        <a
+          href="https://www.instagram.com/"
+          target="_blank"
+          rel="noreferrer"
+          className="newsletter-link"
+        >
           FOLLOW ON INSTAGRAM <Instagram size={17} />
         </a>
       </section>
@@ -533,7 +743,13 @@ function Storefront() {
           <aside className="cart-drawer" onClick={e => e.stopPropagation()}>
             <div className="drawer-header">
               <h2>YOUR BAG ({cartCount})</h2>
-              <button className="icon-button" onClick={() => setCartOpen(false)} aria-label="Close bag"><X /></button>
+              <button
+                className="icon-button"
+                onClick={() => setCartOpen(false)}
+                aria-label="Close bag"
+              >
+                <X />
+              </button>
             </div>
 
             {cart.length === 0 ? (
@@ -541,7 +757,15 @@ function Storefront() {
                 <ShoppingBag size={38} />
                 <h3>YOUR BAG IS EMPTY.</h3>
                 <p>Discover your everyday essentials.</p>
-                <button className="primary-button" onClick={() => { setCartOpen(false); goTo("shop"); }}>EXPLORE SHOP</button>
+                <button
+                  className="primary-button"
+                  onClick={() => {
+                    setCartOpen(false);
+                    goTo("shop");
+                  }}
+                >
+                  EXPLORE SHOP
+                </button>
               </div>
             ) : (
               <>
@@ -553,22 +777,92 @@ function Storefront() {
                         <h3>{item.name}</h3>
                         <p>{item.colour} / SIZE {item.size}</p>
                         <strong>{money(item.price)}</strong>
+
                         <div className="quantity-control">
-                          <button onClick={() => updateQuantity(item.id, item.size, -1)} aria-label="Decrease quantity"><Minus size={13} /></button>
+                          <button
+                            onClick={() => updateQuantity(item.id, item.size, -1)}
+                            aria-label="Decrease quantity"
+                          >
+                            <Minus size={13} />
+                          </button>
                           <span>{item.quantity}</span>
-                          <button onClick={() => updateQuantity(item.id, item.size, 1)} aria-label="Increase quantity"><Plus size={13} /></button>
+                          <button
+                            onClick={() => updateQuantity(item.id, item.size, 1)}
+                            aria-label="Increase quantity"
+                          >
+                            <Plus size={13} />
+                          </button>
                         </div>
                       </div>
-                      <button className="remove-item" onClick={() => removeItem(item.id, item.size)} aria-label="Remove item"><Trash2 size={16} /></button>
+                      <button
+                        className="remove-item"
+                        onClick={() => removeItem(item.id, item.size)}
+                        aria-label="Remove item"
+                      >
+                        <Trash2 size={16} />
+                      </button>
                     </div>
                   ))}
                 </div>
 
-                <div className="cart-summary">
-                  <div><span>SUBTOTAL</span><strong>{money(subtotal)}</strong></div>
-                  <p>Shipping and final payment details will be confirmed before your order is accepted.</p>
-                  <button className="primary-button full-button" onClick={checkout}>ORDER VIA WHATSAPP <ArrowRight size={17} /></button>
-                </div>
+                <form className="cart-summary" onSubmit={checkout}>
+                  <div>
+                    <span>SUBTOTAL</span>
+                    <strong>{money(subtotal)}</strong>
+                  </div>
+
+                  <p>
+                    Enter your details to submit an order request.
+                    Payment and delivery will be confirmed separately.
+                  </p>
+
+                  <label className="field-label">FULL NAME</label>
+                  <input
+                    className="checkout-input"
+                    required
+                    value={customer.name}
+                    onChange={e => setCustomer({...customer,name:e.target.value})}
+                    placeholder="Your full name"
+                  />
+
+                  <label className="field-label">EMAIL ADDRESS</label>
+                  <input
+                    className="checkout-input"
+                    required
+                    type="email"
+                    value={customer.email}
+                    onChange={e => setCustomer({...customer,email:e.target.value})}
+                    placeholder="you@example.com"
+                  />
+
+                  <label className="field-label">PHONE NUMBER</label>
+                  <input
+                    className="checkout-input"
+                    required
+                    value={customer.phone}
+                    onChange={e => setCustomer({...customer,phone:e.target.value})}
+                    placeholder="Phone number"
+                  />
+
+                  <label className="field-label">DELIVERY ADDRESS</label>
+                  <textarea
+                    className="checkout-input"
+                    required
+                    value={customer.address}
+                    onChange={e => setCustomer({...customer,address:e.target.value})}
+                    placeholder="Full delivery address"
+                    rows={3}
+                  />
+
+                  <button
+                    className="primary-button full-button"
+                    type="submit"
+                    disabled={ordering}
+                  >
+                    {ordering ? "SUBMITTING..." : "PLACE ORDER REQUEST"}
+                    <ArrowRight size={17}/>
+                  </button>
+                </form>
               </>
             )}
           </aside>
@@ -578,21 +872,13 @@ function Storefront() {
       {notice && (
         <div className="toast" role="status">
           <Check size={16} /> {notice}
-          <button onClick={() => setNotice("")} aria-label="Dismiss"><X size={15} /></button>
+          <button onClick={() => setNotice("")} aria-label="Dismiss">
+            <X size={15} />
+          </button>
         </div>
       )}
     </>
   );
-}
-
-function App() {
-  const path = window.location.pathname.replace(/\/+$/, "");
-
-  if (path === "/admin") {
-    return <Admin />;
-  }
-
-  return <Storefront />;
 }
 
 export default App;
